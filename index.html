@@ -91,7 +91,7 @@ a{color:var(--sm-primary)}
 #segtip b{font-weight:600}
 
 /* legend + rows */
-.legrow{display:flex;align-items:center;justify-content:space-between;gap:12px;background:none;border:none;padding:0;width:100%;text-align:left;cursor:pointer}
+.legrow{min-height:24px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:none;border:none;padding:0;width:100%;text-align:left;cursor:pointer}
 .legrow .nm{font-size:14px;color:#5a4b60}
 .legrow:hover .nm{color:#241427}
 .comp-toggle button{padding:4px 10px;font-size:var(--sm-font-ui)}
@@ -287,7 +287,7 @@ input.inp:focus,select.inp:focus{border-color:var(--sm-primary);box-shadow:0 0 0
 "use strict";
 /* ---------------- formatters ---------------- */
 const peso=(n)=>new Intl.NumberFormat("en-PH",{style:"currency",currency:"PHP",maximumFractionDigits:0}).format(n||0);
-const pesoCompact=(n)=>{const v=n||0;if(v>=1e6)return "\u20b1"+(v/1e6).toFixed(1)+"M";if(v>=1e3)return "\u20b1"+(v/1e3).toFixed(0)+"k";return "\u20b1"+Math.round(v);};
+const pesoCompact=(n)=>{const v=Number(n)||0,a=Math.abs(v),s=(v<0?"-":"")+"\u20b1";if(a>=999.95e6)return s+(a/1e9).toFixed(1)+"B";if(a>=999.5e3)return s+(a/1e6).toFixed(1)+"M";if(a>=999.5)return s+(a/1e3).toFixed(0)+"k";return s+Math.round(a);};
 const pct=(n)=>(n||0).toFixed(1)+"%";
 const esc=(s)=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
 const escA=(s)=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/"/g,"&quot;");
@@ -1046,7 +1046,7 @@ function reportHTML(){
     <button class="fmt-btn fmt-btn-text" data-action="fmt-clear" title="Clear formatting" onmousedown="event.preventDefault()">Clear</button>
    </div>
    <div class="no-print text-muted2 mb-3" style="font-size:12px">Edit the report directly, then print or download it. Your changes are kept.</div>
-   <div class="report-page mx-auto" id="reportPage" contenteditable="true" style="max-width:52rem">${buildReportHTML(a)}</div></main></div>`;
+   <div class="report-page mx-auto" id="reportPage" data-key="${escA(reportKey(a))}" contenteditable="true" style="max-width:52rem">${reportBody(a)}</div></main></div>`;
 }
 function downloadReport(){
  try{const inner=document.getElementById("reportPage").innerHTML;
@@ -1438,14 +1438,70 @@ function unlockPageScroll(){
  delete document.body.dataset.modalScrollLocked;
  window.scrollTo(0,modalPageScrollY);
 }
+/* ---------------- dialogs and history ---------------- */
+/* Back closes an open dialog first, then returns to the previous screen. */
+let modalOpener=null;
+function navState(){return history.state||{};}
+function navSet(method,entry){try{history[method](entry,"");}catch(e){/* opened from a file */}}
+function syncHistory(){
+ const h=navState();
+ if(!h.view)navSet("replaceState",{view:state.view});
+ else if(h.view!==state.view)navSet(h.modal?"replaceState":"pushState",{view:state.view});
+}
+window.addEventListener("popstate",(e)=>{
+ const h=e.state||{};
+ if(modalRoot.innerHTML&&!h.modal){cancelWizardRun();closeModal();}
+ if(h.view&&h.view!==state.view){state.view=h.view;render();}
+});
+/* Finds the same control again after its markup was rebuilt. */
+function controlSelector(el){
+ if(!el||!el.dataset)return null;
+ if(el.id)return "#"+CSS.escape(el.id);
+ const d=Object.entries(el.dataset);if(!d.length)return null;
+ return el.tagName.toLowerCase()+d.map(([k,v])=>"[data-"+k.replace(/[A-Z]/g,c=>"-"+c.toLowerCase())+'="'+CSS.escape(v)+'"]').join("");
+}
 function openModal(html,wide){
+ const wasOpen=!!modalRoot.innerHTML;
+ const focused=controlSelector(document.activeElement);
+ if(!wasOpen){modalOpener=focused;if(!navState().modal)navSet("pushState",{view:state.view,modal:true});}
+ const old=modalRoot.querySelector(".ov-card");const scroll=old?old.scrollTop:0;
  lockPageScroll();
- modalRoot.innerHTML=`<div class="ov" data-ov><div class="ov-card ${wide?"ov-wide":""}">${html}</div></div>`;
+ modalRoot.innerHTML=`<div class="ov" data-ov><div class="ov-card ${wide?"ov-wide":""}" role="dialog" aria-modal="true" tabindex="-1">${html}</div></div>`;
+ const card=modalRoot.querySelector(".ov-card");
+ const title=card.querySelector("h5");if(title)card.setAttribute("aria-label",title.textContent);
+ card.querySelectorAll('[data-action="close-modal"]').forEach(b=>{if(!b.textContent.trim())b.setAttribute("aria-label","Close");});
+ const same=wasOpen&&focused?card.querySelector(focused):null;
+ (same&&!same.disabled?same:card).focus({preventScroll:true});
+ if(same)card.scrollTop=scroll;
 }
 function closeModal(){
+ if(!modalRoot.innerHTML)return;
  modalRoot.innerHTML="";
  unlockPageScroll();
+ const opener=modalOpener;modalOpener=null;
+ /* Wait, because closing is often followed by a render or another dialog. */
+ setTimeout(()=>{
+  if(modalRoot.innerHTML)return;
+  if(navState().modal)history.back();
+  const el=opener&&document.querySelector(opener);if(el)el.focus({preventScroll:true});
+ },0);
 }
+function trapFocus(e){
+ const card=modalRoot.querySelector(".ov-card");if(!card)return;
+ const f=[...card.querySelectorAll('button,a[href],input,select,textarea,[contenteditable="true"],[tabindex="0"]')].filter(x=>!x.disabled&&x.offsetParent);
+ if(!f.length){e.preventDefault();return;}
+ const a=document.activeElement,first=f[0],last=f[f.length-1];
+ if(e.shiftKey&&(a===first||a===card)){e.preventDefault();last.focus();}
+ else if(!e.shiftKey&&(a===last||!card.contains(a))){e.preventDefault();first.focus();}
+}
+/* A whole number of days from 1 to 10 years, or null. */
+function readDays(v){const d=Number(v);return String(v).trim()!==""&&Number.isInteger(d)&&d>=1&&d<=3650?d:null;}
+const DAYS_HELP="Enter a whole number of days from 1 to 3,650.";
+/* Edits to the report last until the data behind it changes. */
+let reportDraft=null;
+function reportKey(a){return JSON.stringify([a.dataScope,a.timeLabel,a.count,a.total,a.findings.map(f=>f.title)]);}
+function keepReportDraft(){const p=document.getElementById("reportPage");if(p&&p.dataset.key)reportDraft={key:p.dataset.key,html:p.innerHTML};}
+function reportBody(a){const k=reportKey(a);return reportDraft&&reportDraft.key===k?reportDraft.html:buildReportHTML(a);}
 
 /* attachments */
 function humanSize(b){if(b<1024)return b+" B";if(b<1048576)return (b/1024).toFixed(0)+" KB";return (b/1048576).toFixed(1)+" MB";}
@@ -1500,7 +1556,7 @@ function renderWizard(){
  if(wiz.step===0){
   inner=`<h5 style="font-weight:600;margin:0">Hi there, how much recent data should I look at?</h5><p class="text-sec" style="font-size:14px;margin-top:8px">Pick a window. I will only pull transactions you are authorized to see (${esc(ds)}).</p>
    <div class="row g-2 mt-2">${WINDOWS.map(w=>{const on=!wiz.customMode&&wiz.win===w[0];return `<div class="col-6"><button class="w-100 text-start" data-action="wiz-win" data-win="${w[0]}" style="border:1px solid ${on?"var(--sm-primary)":"var(--sm-border-subtle)"};background:${on?"var(--sm-primary-subtle)":"#fff"};border-radius:12px;padding:12px"><div style="font-size:14px;font-weight:500">${w[1]}</div><div class="text-muted2" style="font-size:12px;margin-top:4px">${w[2]}</div></button></div>`;}).join("")}
-    <div class="col-12"><button class="w-100 text-start" data-action="wiz-custom" style="border:1px solid ${wiz.customMode?"var(--sm-primary)":"var(--sm-border-subtle)"};background:${wiz.customMode?"var(--sm-primary-subtle)":"#fff"};border-radius:12px;padding:12px"><div style="font-size:14px;font-weight:500">Custom range</div><div class="text-muted2" style="font-size:12px;margin-top:4px">Choose your own number of days</div></button>${wiz.customMode?`<div class="d-flex align-items-center gap-2 mt-2"><input class="inp" id="wiz-days" type="number" min="1" value="${escA(wiz.custom)}" placeholder="e.g. 45" style="width:112px"><span class="text-sec" style="font-size:14px">days back</span></div>`:""}</div>
+    <div class="col-12"><button class="w-100 text-start" data-action="wiz-custom" style="border:1px solid ${wiz.customMode?"var(--sm-primary)":"var(--sm-border-subtle)"};background:${wiz.customMode?"var(--sm-primary-subtle)":"#fff"};border-radius:12px;padding:12px"><div style="font-size:14px;font-weight:500">Custom range</div><div class="text-muted2" style="font-size:12px;margin-top:4px">Choose your own number of days</div></button>${wiz.customMode?`<div class="d-flex align-items-center gap-2 mt-2"><input class="inp" id="wiz-days" type="number" min="1" max="3650" step="1" inputmode="numeric" aria-label="Days back" ${wiz.err?`aria-invalid="true" aria-describedby="wiz-days-err"`:""} value="${escA(wiz.custom)}" placeholder="e.g. 45" style="width:112px"><span class="text-sec" style="font-size:14px">days back</span></div>${wiz.err?`<div id="wiz-days-err" role="alert" style="font-size:13px;color:#b42318;margin-top:6px">${DAYS_HELP}</div>`:""}`:""}</div>
    </div>
    <div class="d-flex justify-content-end mt-4"><button class="btnx btn-brand" data-action="wiz-next">Next</button></div>`;
  }else if(wiz.step===1){
@@ -1539,10 +1595,12 @@ function wizRun(){
 function recomputeContracts(){state.contracts=deriveContracts(scopedRows());}
 function render(){
  const app=document.getElementById("app");
+ keepReportDraft();
  if(state.view==="dashboard"){app.innerHTML=dashboardHTML();initDashboardCharts();}
  else if(state.view==="workspace"&&state.analysis){app.innerHTML=`<div class="app">${workspaceHTML()}</div>`;const a=state.analysis;mountChat("chatMount",{dataScope:a.dataScope,timeLabel:a.timeLabel,count:a.count,total:a.total,rows:a.rows,contracts:a.contracts,findings:a.findings,starterQuestions:a.askStarters||[],model:a.model});}
  else if(state.view==="report"&&state.analysis){app.innerHTML=`<div class="app">${reportHTML()}</div>`;}
  else{state.view="dashboard";app.innerHTML=dashboardHTML();initDashboardCharts();}
+ syncHistory();
 }
 
 /* ---------------- events ---------------- */
@@ -1592,9 +1650,9 @@ document.addEventListener("click",(e)=>{
   case"fmt-ul":reportExec("insertUnorderedList");break;
   case"fmt-ol":reportExec("insertOrderedList");break;
   case"fmt-clear":reportExec("removeFormat");break;
-  case"wiz-win":wiz.customMode=false;wiz.win=(t.dataset.win==="all")?"all":+t.dataset.win;renderWizard();break;
+  case"wiz-win":wiz.customMode=false;wiz.err=false;wiz.win=(t.dataset.win==="all")?"all":+t.dataset.win;renderWizard();break;
   case"wiz-custom":wiz.customMode=true;renderWizard();break;
-  case"wiz-next":{if(wiz.step===0){if(wiz.customMode){const d=document.getElementById("wiz-days");wiz.custom=d?d.value:wiz.custom;if(!(+wiz.custom>0))return;}wiz.step=1;}else if(wiz.step===1){if(wiz.picked.length===0&&!(wiz.note&&wiz.note.trim()))return;wiz.step=2;}renderWizard();break;}
+  case"wiz-next":{if(wiz.step===0){if(wiz.customMode){const d=document.getElementById("wiz-days");wiz.custom=d?d.value:wiz.custom;wiz.err=readDays(wiz.custom)===null;if(wiz.err){renderWizard();const x=document.getElementById("wiz-days");if(x)x.focus();return;}}wiz.step=1;}else if(wiz.step===1){if(wiz.picked.length===0&&!(wiz.note&&wiz.note.trim()))return;wiz.step=2;}renderWizard();break;}
   case"wiz-back":{wiz.step=Math.max(0,wiz.step-1);renderWizard();break;}
   case"chat-web":chatWeb=(t.dataset.web==="on");chat.web=chatWeb;renderChat();if(!chat.web&&!chat.msgs.length)ensureChatStarters();break;
   case"wiz-rmfile":removeFile(t.dataset.id);renderWizard();break;
@@ -1616,6 +1674,7 @@ document.addEventListener("change",(e)=>{
  if(e.target&&e.target.id==="wizFileInput"){addFiles(e.target.files,function(){renderWizard();});e.target.value="";return;}
  if(e.target&&e.target.id==="roleSel"){state.roleId=e.target.value;state.view="dashboard";state.analysis=null;state.range="all";recomputeContracts();render();}});
 document.addEventListener("keydown",(e)=>{
+ if(e.key==="Tab"&&modalRoot.innerHTML)trapFocus(e);
  if(e.key==="Escape"&&modalRoot.innerHTML){cancelWizardRun();closeModal();}
  if(e.key==="Escape"){closeDlMenu();}
  if(e.key==="Enter"&&e.target&&e.target.hasAttribute&&e.target.hasAttribute("data-chat-input")){chatSend();}

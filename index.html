@@ -543,7 +543,7 @@ function destroyCharts(){charts.forEach(c=>{try{c.destroy();}catch(e){}});charts
 const chartBase={responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:(c)=>peso(c.raw)}}}};
 const truncLabel=(s,max=20)=>{s=String(s);return s.length>max?s.slice(0,max-1)+"\u2026":s;};
 function donut(ctx,onAmt,offAmt){return new Chart(ctx,{type:"doughnut",data:{labels:["On contract","Off contract"],datasets:[{data:[onAmt,offAmt],backgroundColor:["#6b2d73","#f5a524"],borderWidth:0,cutout:"72%"}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{displayColors:false,padding:10,callbacks:{label:(c)=>c.label+": "+peso(c.raw)}}}}});}
-function hbar(ctx,labels,data,colors){return new Chart(ctx,{type:"bar",data:{labels,datasets:[{data,backgroundColor:colors,borderRadius:4,barThickness:"flex",maxBarThickness:22}]},options:Object.assign({indexAxis:"y"},chartBase,{scales:{x:{ticks:{callback:v=>pesoCompact(v),color:"#7f7085",font:{size:11}},grid:{color:"#f1ecf2"},border:{display:false}},y:{ticks:{color:"#6f6175",font:{size:11},autoSkip:false,callback:function(v){return truncLabel(this.getLabelForValue(v),20);}},grid:{display:false},border:{display:false}}}})});}
+function hbar(ctx,labels,data,colors){return new Chart(ctx,{type:"bar",data:{labels,datasets:[{data,backgroundColor:colors,borderRadius:4,barThickness:"flex",maxBarThickness:22}]},options:Object.assign({indexAxis:"y"},chartBase,{scales:{x:{ticks:{callback:v=>pesoCompact(v),color:"#7f7085",font:{size:11},maxTicksLimit:4,maxRotation:0},grid:{color:"#f1ecf2"},border:{display:false}},y:{ticks:{color:"#6f6175",font:{size:11},autoSkip:false,callback:function(v){return truncLabel(this.getLabelForValue(v),20);}},grid:{display:false},border:{display:false}}}})});}
 function area(ctx,labels,data){return new Chart(ctx,{type:"line",data:{labels,datasets:[{data,borderColor:"#6b2d73",backgroundColor:"rgba(107,45,115,.12)",fill:true,tension:.35,pointRadius:0,pointHoverRadius:4,pointHoverBackgroundColor:"#6b2d73",pointHoverBorderColor:"#fff",pointHoverBorderWidth:2,borderWidth:2}]},options:Object.assign({},chartBase,{interaction:{mode:"index",intersect:false},plugins:{legend:{display:false},tooltip:{mode:"index",intersect:false,displayColors:false,padding:10,titleFont:{weight:"600"},callbacks:{label:(c)=>peso(c.raw)}}},scales:{x:{ticks:{color:"#7f7085",font:{size:11},maxTicksLimit:8,autoSkip:true},grid:{display:false},border:{display:false}},y:{ticks:{callback:v=>pesoCompact(v),color:"#7f7085",font:{size:11}},grid:{color:"#f1ecf2"},border:{display:false}}}})});}
 
 /* ---------------- small html builders ---------------- */
@@ -574,7 +574,7 @@ function dashboardHTML(){
    <div class="d-flex align-items-center gap-2">${roleSel}<button class="btnx btn-soft d-none d-sm-inline-flex" data-action="ask">Ask your data</button><button class="btnx btn-brand" data-action="run-analysis">Run analysis</button></div>
   </div>
   <div class="hero"><div><h1 class="hero-l">Total spend, ${rangeLabel()}</h1><div class="hero-v tnum">${pesoCompact(st.total)}</div><div class="hero-s">${pesoCompact(st.ext)} external and ${pesoCompact(st.inter)} between companies. ${esc(r.note)}.</div></div>
-   <div class="hero-r">${rangeCtl}<dl class="hero-f tnum"><div class="warn"><dt>Off contract</dt><dd>${pct(st.offPct)}</dd></div><div><dt>Business units</dt><dd>${st.bus}</dd></div><div><dt>Suppliers</dt><dd>${st.suppliers}</dd></div></dl></div>
+   <div class="hero-r">${rangeCtl}<dl class="hero-f tnum"><div class="warn"><dt>Off contract</dt><dd>${pct(st.offPct)}</dd></div></dl></div>
   </div></div></header>`;
 
  const legendCols=comp.map(b=>{const pc=st.total?b.amount/st.total*100:0;return `<div class="col-12 col-sm-6"><button class="legrow" data-action="entity" data-type="${compType}" data-name="${escA(b.name)}"><span class="d-flex align-items-center gap-2" style="min-width:0"><span class="dot" style="background:${b.fill}"></span><span class="nm text-truncate">${esc(b.name)}</span></span><span class="metric tnum" style="font-size:14px;color:#241427;flex:0 0 auto"><span class="v-val">${pesoCompact(b.amount)}</span><span class="v-pct">${pct(pc)}</span></span></button></div>`;}).join("");
@@ -589,9 +589,9 @@ function dashboardHTML(){
      <div class="col-12 col-md-6"><div class="card2"><div class="card2-head"><div class="card2-title">Top suppliers</div></div><div class="chwrap" style="height:200px"><canvas id="chSup"></canvas></div></div></div></div>`
   : `<div class="card2"><div class="card2-head"><div class="card2-title">Top suppliers</div></div><div class="chwrap" style="height:200px"><canvas id="chSup"></canvas></div></div>`;
 
- const trendCard=`<div id="sec-trend" style="scroll-margin-top:80px"><div class="card2"><div class="card2-head"><div class="card2-title">Spend over time</div><span class="text-muted2" style="font-size:12px">${rangeLabel()}</span></div><div class="chwrap" style="height:176px"><canvas id="chTrend"></canvas></div></div></div>`;
+ const trendCard=`<div id="sec-trend" style="scroll-margin-top:80px"><div class="card2"><div class="card2-head"><div class="card2-title">Spend over time</div></div><div class="chwrap" style="height:176px"><canvas id="chTrend"></canvas></div></div></div>`;
 
- const coverageCard=`<div class="card2"><div class="card2-head"><div class="card2-title">Contract coverage</div><span class="ichip ic-emerald">${IC.shield}</span></div>
+ const coverageCard=`<div class="card2"><div class="card2-head"><div class="card2-title">Contract coverage</div></div>
    <div class="chwrap" style="height:172px;position:relative"><canvas id="chCov"></canvas><div class="cov-center"><div class="cov-pct">${pct(onPct)}</div><div class="cov-sub">on contract</div></div></div>
    <div style="margin-top:16px" class="d-flex flex-column gap-2">
      <div class="d-flex align-items-center justify-content-between" style="font-size:14px"><span class="d-flex align-items-center gap-2 text-sec"><span class="dot" style="background:#6b2d73"></span>On contract</span><span class="tnum" style="color:#241427">${peso(st.total-st.off)}</span></div>
@@ -600,17 +600,16 @@ function dashboardHTML(){
 
  const overlapCard=`<div id="sec-suppliers" style="scroll-margin-top:80px"><div class="card2"><div class="card2-head"><div class="card2-title">Suppliers shared by several units</div></div>
    ${overlap.length===0?`<div class="text-center text-muted2 py-4" style="font-size:14px">No supplier spans more than one BU in this scope.</div>`:
-   overlap.map(s=>`<button class="listrow" data-action="supplier360" data-name="${escA(s.name)}">${avatarHTML(s.name,28)}<div style="min-width:0;flex:1"><div class="rowtitle d-flex align-items-center gap-2">${esc(s.name)}${expSet.has(s.name)?`<span class="chip chip-amber">expiring</span>`:""}</div><div class="rowsub">${s.buCount} business units</div></div><div class="tnum" style="font-size:14px;font-weight:500;color:#241427;flex:0 0 auto">${pesoCompact(s.spend)}</div></button>`).join("")}
-   ${overlap.length?`<div class="text-muted2 px-2 pt-2" style="font-size:12px">Open any supplier for a 360 view across its business units.</div>`:""}
+   overlap.map(s=>`<button class="listrow" data-action="supplier360" data-name="${escA(s.name)}"><div style="min-width:0;flex:1"><div class="rowtitle d-flex align-items-center gap-2">${esc(s.name)}${expSet.has(s.name)?`<span class="chip chip-amber">expiring</span>`:""}</div><div class="rowsub">${s.buCount} business units</div></div><div class="tnum" style="font-size:14px;font-weight:500;color:#241427;flex:0 0 auto">${pesoCompact(s.spend)}</div></button>`).join("")}
  </div></div>`;
 
- const contractsCard=`<div id="sec-contracts" style="scroll-margin-top:80px"><div class="card2"><div class="card2-head"><div class="card2-title">Contracts expiring in 90 days</div><span class="ichip ic-amber">${IC.clock}</span></div>
+ const contractsCard=`<div id="sec-contracts" style="scroll-margin-top:80px"><div class="card2"><div class="card2-head"><div class="card2-title">Contracts expiring in 90 days</div></div>
    ${expiring.length===0?`<div class="text-center text-muted2 py-4" style="font-size:14px">No contracts expiring within 90 days in this scope.</div>`:
-   expiring.map(c=>`<div class="listrow" style="cursor:default">${avatarHTML(c.supplier,28)}<div style="min-width:0;flex:1"><div class="rowtitle">${esc(c.supplier)}</div><div class="rowsub">${esc(c.category)} \u00b7 ${pesoCompact(c.annualValue)}/yr</div></div><span class="daybadge" style="${daysBadgeStyle(c.daysLeft)}">${c.daysLeft}d</span></div>`).join("")}
+   expiring.map(c=>`<div class="listrow" style="cursor:default"><div style="min-width:0;flex:1"><div class="rowtitle">${esc(c.supplier)}</div><div class="rowsub">${esc(c.category)} \u00b7 ${pesoCompact(c.annualValue)}/yr</div></div><span class="daybadge" style="${daysBadgeStyle(c.daysLeft)}">${c.daysLeft}d</span></div>`).join("")}
  </div></div>`;
 
  const txCard=`<div id="sec-tx" style="scroll-margin-top:80px"><div class="card2"><div class="card2-head"><div class="card2-title">Recent transactions</div></div>
-   <div class="divi">${recent.map(r=>`<div class="d-flex align-items-center gap-3" style="padding:8px 0">${avatarHTML(r.supplier,28)}<div style="min-width:0;flex:1"><div class="rowtitle">${esc(r.supplier)}</div><div class="rowsub">${esc(r.item)} \u00b7 ${esc(r.bu)}</div></div><div style="text-align:right;flex:0 0 auto"><div class="tnum" style="font-size:14px;font-weight:500;color:#241427">${peso(r.amount)}</div><div style="font-size:12px;color:var(--sm-text-muted)">${r.date}</div></div>${statusPillHTML(r)}</div>`).join("")}</div>
+   <div class="divi">${recent.map(r=>`<div class="d-flex align-items-center gap-3" style="padding:8px 0"><div style="min-width:0;flex:1"><div class="rowtitle">${esc(r.supplier)}</div><div class="rowsub">${esc(r.item)} \u00b7 ${esc(r.bu)}</div></div><div style="text-align:right;flex:0 0 auto"><div class="tnum" style="font-size:14px;font-weight:500;color:#241427">${peso(r.amount)}</div><div style="font-size:12px;color:var(--sm-text-muted)">${r.date}${r.onContract===false?" \u00b7 off contract":""}</div></div></div>`).join("")}</div>
  </div></div>`;
 
  const bento=`<div class="row g-3">

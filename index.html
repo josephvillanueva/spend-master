@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Spend Master</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -251,6 +253,7 @@ input.inp:focus,select.inp:focus{border-color:var(--sm-primary);box-shadow:0 0 0
 .mast-in{max-width:1320px;margin:0 auto;padding:0 24px}
 .mast-bar{display:flex;align-items:center;gap:12px 24px;flex-wrap:wrap;padding:14px 0}
 .mast-brand{display:flex;align-items:center;gap:10px;font-family:'Bricolage Grotesque','Figtree',sans-serif;font-weight:700;font-size:20px;letter-spacing:-.02em}
+.mast-brand img{width:32px;height:32px;object-fit:contain}
 .mast-brand svg{width:24px;height:24px;color:#f5a524}
 .mast-nav{display:flex;gap:0;overflow-x:auto;scrollbar-width:none;margin-right:auto}
 .mast-nav button{border:0;background:none;color:#e8d5ea;font-size:14px;font-weight:500;padding:9px 10px;border-radius:8px;white-space:nowrap;cursor:pointer}
@@ -569,7 +572,7 @@ function dashboardHTML(){
  const ranges=[[30,"30D"],[90,"90D"],[180,"6M"],[365,"12M"],["all","All"]];
  const rangeCtl=`<div class="seg-ctl" role="group" aria-label="Timeframe">${ranges.map(x=>`<button class="${state.range===x[0]?"on":""}" aria-pressed="${state.range===x[0]}" data-action="range" data-range="${x[0]}">${x[1]}</button>`).join("")}</div>`;
  const mast=`<header class="mast"><div class="mast-in"><div class="mast-bar">
-   <span class="mast-brand">${IC.trend}Spend Master</span>
+   <span class="mast-brand"><img src="logo.webp" alt="" width="32" height="32">Spend Master</span>
    <nav class="mast-nav" aria-label="Sections">${navItems.map(n=>`<button class="${state.nav===n[0]?"active":""}" data-action="nav" data-target="${n[0]}">${n[1]}</button>`).join("")}</nav>
    <div class="d-flex align-items-center gap-2">${roleSel}<button class="btnx btn-soft d-none d-sm-inline-flex" data-action="ask">Ask your data</button><button class="btnx btn-brand" data-action="run-analysis">Run analysis</button></div>
   </div>
